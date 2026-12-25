@@ -32,21 +32,43 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Extract project
-        run: unzip -q AddonManagerAndroid_PhoneBuild.zip -d android-project
+      - name: Find and extract Android project
+        run: |
+          mkdir -p android-project
+          unzip -q AddonManagerAndroid_PhoneBuild.zip -d android-project
+          echo "ZIP contents:"
+          find android-project -maxdepth 4 -type f
+
+      - name: Find app Gradle file
+        id: find-gradle
+        run: |
+          FILE=$(find android-project -type f \( -name build.gradle -o -name build.gradle.kts \) | grep '/app/build.gradle' | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "ERROR: Could not find app Gradle file"
+            exit 1
+          fi
+          echo "Found: $FILE"
+          echo "gradle_file=$FILE" >> "$GITHUB_OUTPUT"
 
       - name: Fix Java and Kotlin JVM targets
         run: |
-          FILE="android-project/app/build.gradle"
+          FILE="${{ steps.find-gradle.outputs.gradle_file }}"
           sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$FILE"
           sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' "$FILE"
 
       - name: Build APK
-        working-directory: android-project
-        run: gradle :app:assembleDebug
+        run: |
+          PROJECT_DIR=$(dirname "$(find android-project -type f -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: Could not find settings.gradle"
+            exit 1
+          fi
+          echo "Building from $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          gradle :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AddonManager-APK
-          path: android-project/app/build/outputs/apk/debug/app-debug.apk
+          path: android-project/**/app/build/outputs/apk/debug/app-debug.apk
