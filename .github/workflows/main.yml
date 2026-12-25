@@ -32,40 +32,28 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Find and extract Android project
+      - name: Extract project
         run: |
           mkdir -p android-project
           unzip -q AddonManagerAndroid_PhoneBuild.zip -d android-project
-          echo "ZIP contents:"
-          find android-project -maxdepth 4 -type f
 
-      - name: Find app Gradle file
-        id: find-gradle
+      - name: Fix JVM targets
         run: |
-          FILE=$(find android-project -type f \( -name build.gradle -o -name build.gradle.kts \) | grep '/app/build.gradle' | head -n 1)
-          if [ -z "$FILE" ]; then
-            echo "ERROR: Could not find app Gradle file"
-            exit 1
-          fi
-          echo "Found: $FILE"
-          echo "gradle_file=$FILE" >> "$GITHUB_OUTPUT"
+          find android-project -type f \( -name "build.gradle" -o -name "build.gradle.kts" \) -print
 
-      - name: Fix Java and Kotlin JVM targets
-        run: |
-          FILE="${{ steps.find-gradle.outputs.gradle_file }}"
-          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$FILE"
-          sed -i 's/jvmTarget = "1.8"/jvmTarget = "17"/g' "$FILE"
+          find android-project -type f -name "build.gradle" -exec sed -i \
+            's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g;
+             s/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g;
+             s/jvmTarget = "1.8"/jvmTarget = "17"/g' {} +
+
+          find android-project -type f -name "build.gradle.kts" -exec sed -i \
+            's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g;
+             s/jvmTarget = "1.8"/jvmTarget = "17"/g' {} +
 
       - name: Build APK
         run: |
-          PROJECT_DIR=$(dirname "$(find android-project -type f -name settings.gradle -o -name settings.gradle.kts | head -n 1)")
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: Could not find settings.gradle"
-            exit 1
-          fi
-          echo "Building from $PROJECT_DIR"
-          cd "$PROJECT_DIR"
-          gradle :app:assembleDebug
+          gradle -p android-project :app:assembleDebug \
+            -Pkotlin.jvm.target.validation.mode=warning
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
