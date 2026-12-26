@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Build Addon Manager APK
 
 on:
   workflow_dispatch:
@@ -32,24 +32,29 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Extract fixed Android project
+      - name: Check and extract project
         run: |
-          if [ ! -f AddonManagerAndroid_Fixed.zip ]; then
-            echo "ERROR: AddonManagerAndroid_Fixed.zip not found!"
-            ls -la
+          echo "Checking ZIP..."
+          ls -la
+
+          if [ ! -f AddonManager_Fixed.zip ]; then
+            echo "ERROR: AddonManager_Fixed.zip not found!"
             exit 1
           fi
-          mkdir -p android-project
-          unzip -q AddonManagerAndroid_Fixed.zip -d android-project
 
-      - name: Locate Android project
+          mkdir -p android-project
+          unzip -q AddonManager_Fixed.zip -d android-project
+
+      - name: Find Android project
         run: |
           SETTINGS=$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
+
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: settings.gradle not found"
+            echo "ERROR: Android project not found!"
             find android-project -maxdepth 5 -type f
             exit 1
           fi
+
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Found project: $PROJECT_DIR"
