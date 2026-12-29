@@ -1,5 +1,5 @@
 
-name: Build Addon Manager APK
+name: Build Brother Addon Manager APK
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -27,30 +27,30 @@ jobs:
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses
 
-      - name: Set up Gradle
+      - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Check and extract project
+      - name: Extract brother project
         run: |
           echo "Checking ZIP..."
           ls -la
 
-          if [ ! -f AddonManager_Fixed.zip ]; then
-            echo "ERROR: AddonManager_Fixed.zip not found!"
+          if [ ! -f AddonManager_Brother.zip ]; then
+            echo "ERROR: AddonManager_Brother.zip not found!"
             exit 1
           fi
 
           mkdir -p android-project
-          unzip -q AddonManager_Fixed.zip -d android-project
+          unzip -q AddonManager_Brother.zip -d android-project
 
       - name: Find Android project
         run: |
           SETTINGS=$(find android-project -type f \( -name settings.gradle -o -name settings.gradle.kts \) | head -n 1)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Android project not found!"
+            echo "ERROR: settings.gradle not found!"
             find android-project -maxdepth 5 -type f
             exit 1
           fi
@@ -59,13 +59,13 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Found project: $PROJECT_DIR"
 
-      - name: Build APK
+      - name: Build brother APK
         run: |
           gradle -p "$PROJECT_DIR" :app:assembleDebug
 
-      - name: Upload APK
+      - name: Upload brother APK
         uses: actions/upload-artifact@v4
         with:
-          name: AddonManager-APK
+          name: Brother-AddonManager-APK
           path: android-project/**/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
